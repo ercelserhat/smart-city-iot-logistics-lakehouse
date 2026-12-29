@@ -73,6 +73,53 @@ services:
     networks:
       - iot_platform_net
 
+  flink-jobmanager:
+    build:
+      context: ./flink
+      dockerfile: Dockerfile
+    image: iot_flink:1.19.1
+    container_name: iot_flink_jobmanager
+    restart: unless-stopped
+    mem_limit: 1g
+    profiles: [ "stream", "all" ]
+    depends_on:
+      kafka:
+        condition: service_healthy
+      postgres_dw:
+        condition: service_healthy
+    command: jobmanager
+    ports:
+      - "${FLINK_WEBUI_PORT}:8081"
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+      POSTGRES_DB: ${POSTGRES_DB}
+      FLINK_PROPERTIES: |
+        jobmanager.rpc.address: flink-jobmanager
+        jobmanager.memory.process.size: 896m
+        parallelism.default: 2
+    volumes:
+      - ./flink/jobs:/opt/flink/jobs
+    networks:
+      - iot_platform_net
+
+  flink-taskmanager:
+    image: iot_flink:1.19.1
+    container_name: iot_flink_taskmanager
+    restart: unless-stopped
+    mem_limit: 1280m
+    profiles: [ "stream", "all" ]
+    depends_on:
+      - flink-jobmanager
+    command: taskmanager
+    environment:
+      FLINK_PROPERTIES: |
+        jobmanager.rpc.address: flink-jobmanager
+        taskmanager.memory.process.size: 1024m
+        taskmanager.numberOfTaskSlots: 2
+    networks:
+      - iot_platform_net
+
 volumes:
   iot_pg_data:
   iot_kafka_data:
