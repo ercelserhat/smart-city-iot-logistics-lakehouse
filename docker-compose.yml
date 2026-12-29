@@ -1,3 +1,29 @@
+x-airflow-common: &airflow-common
+  build:
+    context: ./airflow
+    dockerfile: Dockerfile
+  image: iot_airflow_spark:2.10.4
+  profiles: [ "batch", "all" ]
+  environment:
+    AIRFLOW__CORE__EXECUTOR: LocalExecutor
+    AIRFLOW__DATABASE__SQL_ALCHEMY_CONN: postgresql+psycopg2://${POSTGRES_USER}:${POSTGRES_PASSWORD}@postgres_dw:5432/airflow_meta
+    AIRFLOW__CORE__FERNET_KEY: ""
+    AIRFLOW__CORE__DAGS_ARE_PAUSED_AT_CREATION: "false"
+    AIRFLOW__CORE__LOAD_EXAMPLES: "false"
+    AIRFLOW_CONN_FS_DEFAULT: '{"conn_type": "fs", "extra": {"path": "/"}}'
+    POSTGRES_HOST: postgres_dw
+    POSTGRES_PORT: "5432"
+    POSTGRES_DB: ${POSTGRES_DB}
+    POSTGRES_USER: ${POSTGRES_USER}
+    POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+  volumes:
+    - ./dags:/opt/airflow/dags
+    - ./spark_jobs:/opt/airflow/spark_jobs
+    - ./data_lake:/data_lake
+    - ./logs:/opt/airflow/logs
+  networks:
+    - iot_platform_net
+
 services:
   postgres_dw:
     image: postgres:16-alpine
@@ -119,6 +145,53 @@ services:
         taskmanager.numberOfTaskSlots: 2
     networks:
       - iot_platform_net
+
+  airflow-init:
+    <<: *airflow-common
+    container_name: iot_airflow_init
+    mem_limit: 768m
+    depends_on:
+      postgres_dw:
+        condition: service_healthy
+    entrypoint: /bin/bash
+    command:
+      - -c
+      - |
+        airflow db migrate &&
+        airflow users create \
+          --username "${AIRFLOW_ADMIN_USER}" \
+          --password "${AIRFLOW_ADMIN_PASSWORD}" \
+          --firstname Serhat \
+          --lastname BDE \
+          --role Admin \
+          --email serhat@bigdata.com || true
+
+  airflow-webserver:
+    <<: *airflow-common
+    container_name: iot_airflow_webserver
+    restart: unless-stopped
+    mem_limit: 1g
+    depends_on:
+      airflow-init:
+        condition: service_completed_successfully
+    command: webserver
+    ports:
+      - "${AIRFLOW_WEB_PORT}:8080"
+    healthcheck:
+      test: [ "CMD", "curl", "--fail", "http://localhost:8080/health" ]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  airflow-scheduler:
+    <<: *airflow-common
+    container_name: iot_airflow_scheduler
+    restart: unless-stopped
+    mem_limit: 2g
+    depends_on:
+      airflow-init:
+        condition: service_completed_successfully
+    command: scheduler
 
 volumes:
   iot_pg_data:
