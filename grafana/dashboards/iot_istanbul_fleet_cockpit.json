@@ -1,0 +1,356 @@
+{
+    "uid": "iot-istanbul-fleet-cockpit",
+    "title": "🚍 Akıllı Şehir İstanbul Kurye Filosu, Canlı Harita & Soğuk Zincir Kokpiti",
+    "tags": [
+        "capstone",
+        "iot",
+        "geomap",
+        "flink",
+        "istanbul",
+        "logistics"
+    ],
+    "timezone": "browser",
+    "schemaVersion": 39,
+    "version": 1,
+    "refresh": "5s",
+    "time": {
+        "from": "now-2d",
+        "to": "now"
+    },
+    "panels": [
+        {
+            "id": 1,
+            "type": "stat",
+            "title": "🛵 Sahadaki Aktif Kurye Filosu",
+            "gridPos": {
+                "h": 4,
+                "w": 6,
+                "x": 0,
+                "y": 0
+            },
+            "datasource": {
+                "type": "postgres",
+                "uid": "iot_pg_dw"
+            },
+            "fieldConfig": {
+                "defaults": {
+                    "color": {
+                        "mode": "thresholds"
+                    },
+                    "thresholds": {
+                        "mode": "absolute",
+                        "steps": [
+                            {
+                                "color": "green",
+                                "value": null
+                            }
+                        ]
+                    }
+                }
+            },
+            "targets": [
+                {
+                    "refId": "A",
+                    "format": "table",
+                    "rawQuery": true,
+                    "rawSql": "WITH latest AS (SELECT DISTINCT ON (zone_id) active_couriers FROM rt_zone_fleet_status_10s WHERE $__timeFilter(window_end AT TIME ZONE 'UTC') ORDER BY zone_id, window_end DESC) SELECT COALESCE(SUM(active_couriers), 0) AS \"Aktif Kurye\" FROM latest;"
+                }
+            ]
+        },
+        {
+            "id": 2,
+            "type": "stat",
+            "title": "❄️ Soğuk Zincir İhlali (> 8°C)",
+            "gridPos": {
+                "h": 4,
+                "w": 6,
+                "x": 6,
+                "y": 0
+            },
+            "datasource": {
+                "type": "postgres",
+                "uid": "iot_pg_dw"
+            },
+            "fieldConfig": {
+                "defaults": {
+                    "color": {
+                        "mode": "thresholds"
+                    },
+                    "thresholds": {
+                        "mode": "absolute",
+                        "steps": [
+                            {
+                                "color": "green",
+                                "value": null
+                            },
+                            {
+                                "color": "orange",
+                                "value": 5
+                            },
+                            {
+                                "color": "red",
+                                "value": 20
+                            }
+                        ]
+                    }
+                }
+            },
+            "targets": [
+                {
+                    "refId": "A",
+                    "format": "table",
+                    "rawQuery": true,
+                    "rawSql": "SELECT COUNT(*) AS \"Soğuk Zincir Alarmı\" FROM rt_iot_fleet_alerts WHERE alert_type = 'COLD_CHAIN_TEMP_BREACH' AND $__timeFilter(window_end AT TIME ZONE 'UTC');"
+                }
+            ]
+        },
+        {
+            "id": 3,
+            "type": "stat",
+            "title": "🔋 Yolda Kalma Batarya Riski (< %12)",
+            "gridPos": {
+                "h": 4,
+                "w": 6,
+                "x": 12,
+                "y": 0
+            },
+            "datasource": {
+                "type": "postgres",
+                "uid": "iot_pg_dw"
+            },
+            "fieldConfig": {
+                "defaults": {
+                    "color": {
+                        "mode": "thresholds"
+                    },
+                    "thresholds": {
+                        "mode": "absolute",
+                        "steps": [
+                            {
+                                "color": "green",
+                                "value": null
+                            },
+                            {
+                                "color": "orange",
+                                "value": 10
+                            },
+                            {
+                                "color": "red",
+                                "value": 50
+                            }
+                        ]
+                    }
+                }
+            },
+            "targets": [
+                {
+                    "refId": "A",
+                    "format": "table",
+                    "rawQuery": true,
+                    "rawSql": "SELECT COUNT(*) AS \"Batarya Alarmı\" FROM rt_iot_fleet_alerts WHERE alert_type = 'LOW_BATTERY_STRAND_RISK' AND $__timeFilter(window_end AT TIME ZONE 'UTC');"
+                }
+            ]
+        },
+        {
+            "id": 4,
+            "type": "stat",
+            "title": "🏎️ Aşırı Hız & Ağır SLA Alarmı",
+            "gridPos": {
+                "h": 4,
+                "w": 6,
+                "x": 18,
+                "y": 0
+            },
+            "datasource": {
+                "type": "postgres",
+                "uid": "iot_pg_dw"
+            },
+            "fieldConfig": {
+                "defaults": {
+                    "color": {
+                        "mode": "thresholds"
+                    },
+                    "thresholds": {
+                        "mode": "absolute",
+                        "steps": [
+                            {
+                                "color": "green",
+                                "value": null
+                            },
+                            {
+                                "color": "orange",
+                                "value": 10
+                            },
+                            {
+                                "color": "red",
+                                "value": 50
+                            }
+                        ]
+                    }
+                }
+            },
+            "targets": [
+                {
+                    "refId": "A",
+                    "format": "table",
+                    "rawQuery": true,
+                    "rawSql": "SELECT COUNT(*) AS \"Hız & SLA Alarmı\" FROM rt_iot_fleet_alerts WHERE alert_type IN ('RECKLESS_OVERSPEED_HAZARD', 'SEVERE_SLA_DELAY') AND $__timeFilter(window_end AT TIME ZONE 'UTC');"
+                }
+            ]
+        },
+        {
+            "id": 5,
+            "type": "geomap",
+            "title": "🗺️ Canlı İstanbul Lojistik Bölgeleri Haritası (Üzerine Gelerek Bölge Telemetrisini İncele!)",
+            "gridPos": {
+                "h": 11,
+                "w": 13,
+                "x": 0,
+                "y": 4
+            },
+            "datasource": {
+                "type": "postgres",
+                "uid": "iot_pg_dw"
+            },
+            "fieldConfig": {
+                "defaults": {
+                    "color": {
+                        "mode": "thresholds"
+                    },
+                    "thresholds": {
+                        "mode": "absolute",
+                        "steps": [
+                            {
+                                "color": "green",
+                                "value": null
+                            },
+                            {
+                                "color": "orange",
+                                "value": 4.2
+                            },
+                            {
+                                "color": "red",
+                                "value": 5.0
+                            }
+                        ]
+                    }
+                }
+            },
+            "options": {
+                "view": {
+                    "id": "coords",
+                    "lat": 41.005,
+                    "lon": 29.055,
+                    "zoom": 10.6
+                },
+                "basemap": {
+                    "type": "default",
+                    "name": "OpenStreetMap"
+                },
+                "controls": {
+                    "showZoom": true,
+                    "mouseWheelZoom": true,
+                    "showScale": true
+                },
+                "tooltip": {
+                    "mode": "details"
+                },
+                "layers": [
+                    {
+                        "type": "markers",
+                        "name": "İstanbul 6 Bölge",
+                        "tooltip": true,
+                        "location": {
+                            "mode": "coords",
+                            "latitude": "latitude",
+                            "longitude": "longitude"
+                        },
+                        "config": {
+                            "showLegend": true,
+                            "style": {
+                                "size": {
+                                    "fixed": 18,
+                                    "min": 14,
+                                    "max": 28,
+                                    "field": "Aktif Kurye"
+                                },
+                                "color": {
+                                    "field": "Ort. Çanta (°C)",
+                                    "fixed": "dark-green"
+                                },
+                                "opacity": 0.88,
+                                "symbol": {
+                                    "mode": "fixed",
+                                    "fixed": "img/icons/marker/circle.svg"
+                                }
+                            }
+                        }
+                    }
+                ]
+            },
+            "targets": [
+                {
+                    "refId": "A",
+                    "format": "table",
+                    "rawQuery": true,
+                    "rawSql": "SELECT DISTINCT ON (r.zone_id) z.zone_name AS \"Bölge\", z.district_side AS \"Yaka\", r.avg_lat::FLOAT AS \"latitude\", r.avg_lon::FLOAT AS \"longitude\", r.active_couriers AS \"Aktif Kurye\", r.avg_speed_kmh::FLOAT AS \"Ort. Hız (km/s)\", r.avg_battery_pct::FLOAT AS \"Ort. Batarya (%)\", r.avg_cargo_temp_c::FLOAT AS \"Ort. Çanta (°C)\", r.sla_delayed_count AS \"Geciken Sipariş\" FROM rt_zone_fleet_status_10s r JOIN dim_city_zones z ON r.zone_id = z.zone_id WHERE $__timeFilter(r.window_end AT TIME ZONE 'UTC') ORDER BY r.zone_id, r.window_end DESC;"
+                }
+            ]
+        },
+        {
+            "id": 6,
+            "type": "timeseries",
+            "title": "📈 İstanbul Bölgeleri Canlı Ortalama Hız Akışı (km/s — Star Schema Join)",
+            "gridPos": {
+                "h": 11,
+                "w": 11,
+                "x": 13,
+                "y": 4
+            },
+            "datasource": {
+                "type": "postgres",
+                "uid": "iot_pg_dw"
+            },
+            "fieldConfig": {
+                "defaults": {
+                    "unit": "velocitykmh",
+                    "custom": {
+                        "lineWidth": 2,
+                        "fillOpacity": 10
+                    }
+                }
+            },
+            "targets": [
+                {
+                    "refId": "A",
+                    "format": "time_series",
+                    "rawQuery": true,
+                    "rawSql": "SELECT (r.window_end AT TIME ZONE 'UTC') AS \"time\", z.zone_name AS metric, r.avg_speed_kmh::FLOAT AS value FROM rt_zone_fleet_status_10s r JOIN dim_city_zones z ON r.zone_id = z.zone_id WHERE $__timeFilter(r.window_end AT TIME ZONE 'UTC') ORDER BY 1;"
+                }
+            ]
+        },
+        {
+            "id": 7,
+            "type": "table",
+            "title": "🚨 Canlı Saha Güvenlik, Düşük Batarya & Soğuk Zincir Müdahale Tablosu",
+            "gridPos": {
+                "h": 8,
+                "w": 24,
+                "x": 0,
+                "y": 15
+            },
+            "datasource": {
+                "type": "postgres",
+                "uid": "iot_pg_dw"
+            },
+            "targets": [
+                {
+                    "refId": "A",
+                    "format": "table",
+                    "rawQuery": true,
+                    "rawSql": "SELECT (a.window_end AT TIME ZONE 'UTC') AS \"Pencere Sonu\", a.alert_type AS \"Tehlike Tipi\", a.courier_id AS \"Kurye ID\", z.zone_name AS \"İstanbul Bölgesi\", a.max_cargo_temp_c::FLOAT AS \"Max Çanta (°C)\", a.min_battery_pct::FLOAT AS \"Min Batarya (%)\", a.max_speed_kmh::FLOAT AS \"Max Hız (km/s)\", a.max_elapsed_min::FLOAT AS \"Sipariş Süresi (dk)\" FROM rt_iot_fleet_alerts a JOIN dim_city_zones z ON a.zone_id = z.zone_id WHERE $__timeFilter(a.window_end AT TIME ZONE 'UTC') ORDER BY a.window_end DESC LIMIT 25;"
+                }
+            ]
+        }
+    ]
+}
