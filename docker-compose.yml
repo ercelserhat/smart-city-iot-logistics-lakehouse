@@ -193,9 +193,62 @@ services:
         condition: service_completed_successfully
     command: scheduler
 
+  grafana:
+    image: grafana/grafana-oss:11.3.0
+    container_name: iot_grafana
+    restart: unless-stopped
+    mem_limit: 512m
+    profiles: [ "stream", "bi", "all" ]
+    depends_on:
+      postgres_dw:
+        condition: service_healthy
+    environment:
+      GF_SECURITY_ADMIN_USER: ${GRAFANA_ADMIN_USER}
+      GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_ADMIN_PASSWORD}
+      GF_DASHBOARDS_DEFAULT_HOME_DASHBOARD_PATH: /var/lib/grafana/dashboards/iot_istanbul_fleet_cockpit.json
+      GF_USERS_ALLOW_SIGN_UP: "false"
+      POSTGRES_USER: ${POSTGRES_USER}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+      POSTGRES_DB: ${POSTGRES_DB}
+    ports:
+      - "${GRAFANA_PORT}:3000"
+    volumes:
+      - iot_grafana_data:/var/lib/grafana
+      - ./grafana/provisioning:/etc/grafana/provisioning:ro
+      - ./grafana/dashboards:/var/lib/grafana/dashboards:ro
+    networks:
+      - iot_platform_net
+
+  superset:
+    build:
+      context: ./superset
+      dockerfile: Dockerfile
+    image: iot_superset:4.1.1
+    container_name: iot_superset
+    restart: unless-stopped
+    mem_limit: 1536m
+    profiles: [ "bi", "all" ]
+    depends_on:
+      postgres_dw:
+        condition: service_healthy
+    environment:
+      SUPERSET_SECRET_KEY: ${SUPERSET_SECRET_KEY}
+      SUPERSET_META_DB_URI: postgresql+psycopg2://${POSTGRES_USER}:${POSTGRES_PASSWORD}@postgres_dw:5432/superset_meta
+      SUPERSET_ADMIN_USER: ${SUPERSET_ADMIN_USER}
+      SUPERSET_ADMIN_PASSWORD: ${SUPERSET_ADMIN_PASSWORD}
+      POSTGRES_USER: ${POSTGRES_USER}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+      POSTGRES_DB: ${POSTGRES_DB}
+    command: [ "/app/superset_bootstrap.sh" ]
+    ports:
+      - "${SUPERSET_PORT}:8088"
+    networks:
+      - iot_platform_net
+
 volumes:
   iot_pg_data:
   iot_kafka_data:
+  iot_grafana_data:
 
 networks:
   iot_platform_net:
